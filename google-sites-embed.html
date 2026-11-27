@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lịch lớp Group NA&amp;CY</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/yakubong/lich-nacy@5ae0ff74bfe9eea8b0ebc71f283d02a6beaf3a51/app.css" />
+  </head>
+  <body>
+<div class="app-tabs-wrap no-print">
+      <div class="app-tabs">
+        <button type="button" class="app-tab active" id="tabBtnSchedule">
+          <span>📅</span> Lịch lớp (Poster)
+        </button>
+        <button type="button" class="app-tab" id="tabBtnAttendance">
+          <span>✅</span> Điểm danh &amp; Thu tiền
+        </button>
+      </div>
+    </div>
+
+    <div class="toolbar no-print">
+      <div class="toolbar-inner">
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button type="button" class="tbtn navbtn" id="btnPrevWeek" aria-label="Tuần trước">‹</button>
+          <input type="date" class="date-input" id="weekDate" aria-label="Chọn ngày trong tuần (tự lấy thứ Hai)" />
+          <button type="button" class="tbtn navbtn" id="btnNextWeek" aria-label="Tuần sau">›</button>
+        </div>
+        <div class="sep"></div>
+        <button type="button" class="tbtn" id="btnSmartSchedule" style="background: linear-gradient(135deg, #1d4ed8, #2563eb); color: #fff; font-weight: 700; border: none; box-shadow: 0 1px 3px rgba(37,99,235,0.3);">⚡ Tự động xếp lịch</button>
+        <button type="button" class="tbtn" id="btnSlots">Khung giờ</button>
+        <button type="button" class="tbtn" id="btnInfo">Thông tin poster</button>
+        <button type="button" class="tbtn" id="btnQr">Mã QR</button>
+        <button type="button" class="tbtn" id="btnShare" style="background:#0f766e; color:#fff; font-weight:700; border:none;">🔗 Chia sẻ lịch</button>
+        <button type="button" class="tbtn" id="btnReset">Khôi phục lịch mẫu</button>
+        <div class="spacer"></div>
+        <span class="save-label" id="saveLabel" role="status"></span>
+        <button type="button" class="export-btn" id="btnExport">Xuất ảnh PNG</button>
+      </div>
+      <p class="toolbar-hint" id="posterToolbarHint">
+        Kéo thẻ lớp sang ô khác để đổi lịch (giờ lớp tự động khớp theo khung giờ mới, ô có lớp sẽ hoán đổi) • Nhấn vào lớp để sửa • Ô trống: nhấn “+ Thêm lớp”. Mọi thay đổi tự lưu trên trình duyệt này.
+      </p>
+    </div>
+
+    <div id="viewPoster">
+      <main class="poster-wrap">
+        <div id="scaleOuter">
+          <div id="scaleInner">
+            <div class="poster" id="poster"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <div id="viewAttendance" hidden>
+      <div class="attendance-wrap" id="attendanceContainer"></div>
+    </div>
+
+    <div id="ghost" hidden></div>
+    <div id="notice" class="no-print" hidden></div>
+    <div id="modalRoot"></div>
+    <script src="https://cdn.jsdelivr.net/gh/yakubong/lich-nacy@5ae0ff74bfe9eea8b0ebc71f283d02a6beaf3a51/app.js"></script>
+  </body>
+</html>
