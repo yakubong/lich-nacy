@@ -1061,15 +1061,74 @@
         return normalizeDoc(expanded);
       }
 
+      function isGoogleSitesEmbed() {
+        try {
+          var h = (window.location && window.location.hostname) || "";
+          return h.indexOf("googleusercontent.com") !== -1 || h.indexOf("gstatic.com") !== -1 || window.self !== window.top;
+        } catch (e) {
+          return true;
+        }
+      }
+
       function getShareBaseUrl() {
         try {
           if (window.location && (window.location.protocol === "https:" || window.location.protocol === "http:")) {
-            if (window.location.hostname.indexOf("googleusercontent.com") === -1) {
+            var h = window.location.hostname || "";
+            if (h.indexOf("googleusercontent.com") === -1 && h.indexOf("gstatic.com") === -1) {
               return window.location.origin + window.location.pathname;
             }
           }
         } catch (e) {}
-        return PUBLIC_SHARE_BASE;
+        return "";
+      }
+
+      function downloadCanvasPng(canvas, dlName, successMsg, done) {
+        var inEmbed = isGoogleSitesEmbed();
+        function showEmbedFallback(dataUrl) {
+          modalShell("Ảnh PNG đã sẵn sàng",
+            '<div style="display:flex; flex-direction:column; gap:10px; align-items:center;">' +
+            '<p style="margin:0; font-size:13px; color:#475569; text-align:center;">Nếu trình duyệt không tự tải file về, hãy nhấn nút <b>Tải ảnh xuống</b> bên dưới hoặc nhấn chuột phải (giữ ảnh trên điện thoại) → <b>Lưu hình ảnh</b>.</p>' +
+            '<img src="' + dataUrl + '" alt="Poster PNG" style="max-width:100%; max-height:420px; border-radius:8px; border:1px solid #cbd5e1; box-shadow:0 4px 12px rgba(0,0,0,0.15);" />' +
+            '<div style="display:flex; gap:8px; width:100%; justify-content:flex-end;">' +
+            '<button type="button" class="btn btn-ghost" id="btnPngPrevClose">Đóng</button>' +
+            '<a class="btn btn-primary" href="' + dataUrl + '" download="' + esc(dlName) + '" style="text-decoration:none; background:#0284c7; color:#fff;">⬇ Tải ảnh xuống</a>' +
+            '</div></div>');
+          var closeBtn = document.getElementById("btnPngPrevClose");
+          if (closeBtn) closeBtn.addEventListener("click", closeModal);
+        }
+        try {
+          var dataUrl = canvas.toDataURL("image/png");
+          if (canvas.toBlob) {
+            canvas.toBlob(function (blob) {
+              if (blob) {
+                var u = URL.createObjectURL(blob);
+                var a = document.createElement("a");
+                a.href = u;
+                a.download = dlName;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+              }
+              if (inEmbed) showEmbedFallback(dataUrl);
+              showNotice(successMsg);
+              if (done) done();
+            }, "image/png");
+          } else {
+            var a2 = document.createElement("a");
+            a2.href = dataUrl;
+            a2.download = dlName;
+            document.body.appendChild(a2);
+            a2.click();
+            a2.remove();
+            if (inEmbed) showEmbedFallback(dataUrl);
+            showNotice(successMsg);
+            if (done) done();
+          }
+        } catch (err) {
+          showNotice("Không xuất được ảnh PNG: " + (err.message || err));
+          if (done) done();
+        }
       }
 
       function copyTextSafe(text, onDone) {
@@ -1099,26 +1158,40 @@
       }
 
       function openShareModal() {
+        var baseUrl = getShareBaseUrl();
+        var hasDirectLink = !!baseUrl;
+        var linkBlock = hasDirectLink
+          ? ('<label class="flabel" for="shareLinkOut" style="margin-bottom:4px;">Link chia sẻ trực tiếp (gửi Zalo / Messenger):</label>' +
+            '<div style="display:flex; gap:6px; margin-bottom:10px;">' +
+            '<input id="shareLinkOut" type="text" class="finput" readonly style="font-family:monospace; font-size:12px; background:#fff;" />' +
+            '<button type="button" class="btn btn-primary" id="btnCopyShareLink" style="background:#0f766e; white-space:nowrap; padding:8px 14px;">📋 Chép link</button></div>')
+          : "";
+
+        var codeBtnStyle = hasDirectLink
+          ? 'class="btn btn-soft" style="white-space:nowrap; padding:8px 14px; border:1px solid #cbd5e1;"'
+          : 'class="btn btn-primary" style="background:#0f766e; white-space:nowrap; padding:8px 14px;"';
+
         var html =
           '<div style="display:flex; flex-direction:column; gap:14px;">' +
           '<div style="background:#f0fdfa; border:1px solid #99f6e4; border-radius:10px; padding:12px 14px;">' +
           '<div style="font-weight:800; font-size:14px; color:#0f766e; margin-bottom:6px;">📤 Gửi lịch hiện tại cho người khác</div>' +
-          '<p style="margin:0 0 10px; font-size:12.5px; color:#334155; line-height:1.45;">Người nhận mở link sẽ thấy ngay đúng bộ lịch bạn vừa xếp, và có thể tự chỉnh sửa hoặc xuất ảnh PNG riêng trên máy họ mà không ảnh hưởng lịch của bạn.</p>' +
+          '<p style="margin:0 0 10px; font-size:12.5px; color:#334155; line-height:1.45;">' +
+          (hasDirectLink
+            ? 'Người nhận mở link sẽ thấy ngay đúng bộ lịch bạn vừa xếp, và có thể tự chỉnh sửa hoặc xuất ảnh PNG riêng trên máy họ mà không ảnh hưởng lịch của bạn.'
+            : 'Sao chép mã chia sẻ bên dưới gửi qua Zalo / Messenger. Người nhận mở trang web này, bấm <b>🔗 Chia sẻ lịch</b> rồi dán mã vào là hiện ngay đúng lịch bạn vừa xếp!') +
+          '</p>' +
           '<label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; font-weight:600; color:#1e293b; margin-bottom:10px;">' +
           '<input type="checkbox" id="shareIncludeAtt" style="width:16px; height:16px; accent-color:#0f766e;" />' +
           '<span>Kèm cả danh sách Điểm danh &amp; Thu tiền</span></label>' +
-          '<label class="flabel" for="shareLinkOut" style="margin-bottom:4px;">Link chia sẻ trực tiếp (gửi Zalo / Messenger):</label>' +
-          '<div style="display:flex; gap:6px; margin-bottom:10px;">' +
-          '<input id="shareLinkOut" type="text" class="finput" readonly style="font-family:monospace; font-size:12px; background:#fff;" />' +
-          '<button type="button" class="btn btn-primary" id="btnCopyShareLink" style="background:#0f766e; white-space:nowrap; padding:8px 14px;">📋 Chép link</button></div>' +
-          '<label class="flabel" for="shareCodeOut" style="margin-bottom:4px;">Hoặc mã chia sẻ gọn (dán trực tiếp trong Google Sites):</label>' +
+          linkBlock +
+          '<label class="flabel" for="shareCodeOut" style="margin-bottom:4px;">' + (hasDirectLink ? 'Hoặc mã chia sẻ gọn (dán trực tiếp trong Google Sites):' : 'Mã chia sẻ lịch (gửi Zalo / Messenger):') + '</label>' +
           '<div style="display:flex; gap:6px;">' +
           '<input id="shareCodeOut" type="text" class="finput" readonly style="font-family:monospace; font-size:12px; background:#fff;" />' +
-          '<button type="button" class="btn btn-soft" id="btnCopyShareCode" style="white-space:nowrap; padding:8px 14px; border:1px solid #cbd5e1;">📋 Chép mã</button></div>' +
+          '<button type="button" id="btnCopyShareCode" ' + codeBtnStyle + '>📋 Chép mã</button></div>' +
           '</div>' +
           '<div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px 14px;">' +
           '<div style="font-weight:800; font-size:14px; color:#1e293b; margin-bottom:6px;">📥 Mở lịch từ link hoặc mã người khác gửi</div>' +
-          '<textarea id="shareImportInput" class="finput" style="min-height:66px; font-family:monospace; font-size:12px; resize:vertical; margin-bottom:8px;" placeholder="Dán link chia sẻ (https://...#s=...) hoặc mã NACY1:... vào đây"></textarea>' +
+          '<textarea id="shareImportInput" class="finput" style="min-height:66px; font-family:monospace; font-size:12px; resize:vertical; margin-bottom:8px;" placeholder="Dán mã NACY1:... hoặc link chia sẻ vào đây"></textarea>' +
           '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
           '<span id="shareImportErr" style="font-size:12px; color:#dc2626; font-weight:600;"></span>' +
           '<button type="button" class="btn btn-primary" id="btnLoadShared" style="background:#2563eb; white-space:nowrap;">📥 Nạp lịch lên poster</button></div>' +
@@ -1136,20 +1209,23 @@
 
         function refreshShareStrings() {
           var token = encodeSharePayload(doc, cbAtt.checked);
-          linkOut.value = getShareBaseUrl() + "#s=" + token;
+          if (linkOut) linkOut.value = baseUrl + "#s=" + token;
           codeOut.value = "NACY1:" + token;
         }
         refreshShareStrings();
         cbAtt.addEventListener("change", refreshShareStrings);
 
-        document.getElementById("btnCopyShareLink").addEventListener("click", function () {
-          var btn = this;
-          copyTextSafe(linkOut.value, function (ok) {
-            btn.textContent = ok ? "✓ Đã chép!" : "Chọn & Ctrl+C";
-            if (!ok) { linkOut.focus(); linkOut.select(); }
-            window.setTimeout(function () { btn.textContent = "📋 Chép link"; }, 2200);
+        var btnCopyLink = document.getElementById("btnCopyShareLink");
+        if (btnCopyLink && linkOut) {
+          btnCopyLink.addEventListener("click", function () {
+            var btn = this;
+            copyTextSafe(linkOut.value, function (ok) {
+              btn.textContent = ok ? "✓ Đã chép!" : "Chọn & Ctrl+C";
+              if (!ok) { linkOut.focus(); linkOut.select(); }
+              window.setTimeout(function () { btn.textContent = "📋 Chép link"; }, 2200);
+            });
           });
-        });
+        }
 
         document.getElementById("btnCopyShareCode").addEventListener("click", function () {
           var btn = this;
@@ -1507,6 +1583,11 @@
         scaleOuter.style.height = (posterEl.offsetHeight * scale) + "px";
       }
       window.addEventListener("resize", updateScale);
+      if (typeof ResizeObserver !== "undefined" && scaleOuter) {
+        try {
+          new ResizeObserver(updateScale).observe(scaleOuter);
+        } catch (e) {}
+      }
 
       function wirePoster() {
         document.getElementById("posterTitle").addEventListener("click", openInfo);
@@ -3598,31 +3679,7 @@
             }
 
             var dlName = "lich-lop-group-nacy-" + (doc.weekStart || "tuan") + ".png";
-
-            if (canvas.toBlob) {
-              canvas.toBlob(function (blob) {
-                if (!blob) { showNotice("Không tạo được ảnh PNG."); done(); return; }
-                var url = URL.createObjectURL(blob);
-                var a = document.createElement("a");
-                a.href = url;
-                a.download = dlName;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                window.setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-                showNotice("Đã xuất ảnh PNG thành công! Đang tải về...");
-                done();
-              }, "image/png");
-            } else {
-              var a2 = document.createElement("a");
-              a2.href = canvas.toDataURL("image/png");
-              a2.download = dlName;
-              document.body.appendChild(a2);
-              a2.click();
-              a2.remove();
-              showNotice("Đã xuất ảnh PNG thành công! Đang tải về...");
-              done();
-            }
+            downloadCanvasPng(canvas, dlName, "Đã xuất ảnh PNG thành công! Đang tải về...", done);
           } catch (err) {
             showNotice("Không xuất được ảnh PNG: " + (err.message || "Lỗi không xác định"));
             done();
@@ -4365,27 +4422,7 @@
 
             // Trigger download
             var dlName = "danh-sach-dang-ky-lop-" + doc.weekStart + "-thu-" + (selectedAttDay + 2) + ".png";
-            if (cv.toBlob) {
-              cv.toBlob(function (blob) {
-                if (!blob) { showNotice("Không tạo được ảnh PNG danh sách."); done(); return; }
-                var u = URL.createObjectURL(blob);
-                var a = document.createElement("a");
-                a.href = u; a.download = dlName;
-                document.body.appendChild(a);
-                a.click(); a.remove();
-                window.setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
-                showNotice("Đã xuất ảnh danh sách điểm danh thành công!");
-                done();
-              }, "image/png");
-            } else {
-              var a2 = document.createElement("a");
-              a2.href = cv.toDataURL("image/png");
-              a2.download = dlName;
-              document.body.appendChild(a2);
-              a2.click(); a2.remove();
-              showNotice("Đã xuất ảnh danh sách điểm danh thành công!");
-              done();
-            }
+            downloadCanvasPng(cv, dlName, "Đã xuất ảnh danh sách điểm danh thành công!", done);
           } catch (err) {
             showNotice("Lỗi khi xuất ảnh: " + (err.message || err));
             done();
